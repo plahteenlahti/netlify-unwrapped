@@ -42,7 +42,7 @@ export function foxFeet(v: View) {
 }
 
 /** Fox size in world units (height of the svg box). */
-export const foxHeight = (v: View) => (v.portrait ? 0.2 : 0.24);
+export const foxHeight = (v: View) => (v.portrait ? 0.13 : 0.24);
 
 export function tailTip(v: View) {
   const f = foxFeet(v);
