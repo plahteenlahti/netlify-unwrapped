@@ -80,7 +80,7 @@ export function App() {
 
   const signIn = () => {
     if (!CLIENT_ID) {
-      setScreen({ kind: "landing", error: "Sign-in is not set up on this copy of Fox Fires. Watch the demo year." });
+      setScreen({ kind: "landing", error: "Sign-in is not set up on this copy of Unwrapped. Watch the demo year for now." });
       return;
     }
     startSignIn(CLIENT_ID, `${location.origin}/auth`);

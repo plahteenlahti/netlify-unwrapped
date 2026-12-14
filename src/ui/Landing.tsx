@@ -35,13 +35,13 @@ export function Landing(props: { engine: SkyEngine; error?: string; onSignIn: ()
   return (
     <main className="landing">
       <header className="bar">
-        <span className="mark">Fox Fires</span>
+        <span className="mark">Unwrapped</span>
       </header>
       <section className="landing-copy">
-        <h1>Your 2026 on Netlify, as northern lights</h1>
+        <h1>Your 2026 on Netlify, unwrapped</h1>
         <p className="lede">
-          In Finnish the aurora is <em>revontulet</em>, fox fires: a fox runs over the fells and its tail sweeps
-          sparks into the sky. Sign in and every build you made this year becomes one of those sparks.
+          Every build you made this year becomes a spark in your own northern lights. The Finns call them{" "}
+          <em>revontulet</em>, fox fires.
         </p>
         {props.error && (
           <p className="error" role="alert">
@@ -57,10 +57,9 @@ export function Landing(props: { engine: SkyEngine; error?: string; onSignIn: ()
           </button>
         </div>
         <p className="fine">
-          {gallery && gallery.total > 0 ? `${fmt(gallery.total)} ${gallery.total === 1 ? "year shines" : "years shine"} in the shared sky above. ` : ""}
-          Your Netlify token stays in this tab and is only sent to Netlify. To write your legend, only totals go to our
-          server. Nothing is saved unless you share. You can remove access at any time in Netlify under User settings,
-          Applications.
+          {gallery && gallery.total > 0 ? `The sky above holds ${fmt(gallery.total)} shared ${gallery.total === 1 ? "year" : "years"}. ` : ""}
+          Your token stays in this tab and goes only to Netlify. Our server sees totals, never project names, and saves
+          nothing unless you share. Remove access any time in Netlify under User settings, Applications.
         </p>
       </section>
     </main>

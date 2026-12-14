@@ -5,11 +5,11 @@ export const SYSTEM_PROMPT = `You write a short year-in-review legend for a web 
 
 Theme: the Finnish Lapland aurora. In Finnish the northern lights are "revontulet", fox fires: a fox runs across the snow and its tail sweeps sparks into the sky. Each build is one spark. Failed deploys are sparks that fell.
 
-Voice: plain, warm, simple English. Short sentences. No hype, no jargon, no emoji.
+Voice: plain, warm, simple English, like a friend talking. Short sentences of mixed length. Use "you". No hype, no jargon, no emoji, no em dashes, no adverbs. No "not X but Y" contrasts. No flowery lines such as "the sky kept every light". State the facts and one small image from the fox story at most per sentence.
 
 Rules:
 - Use only the numbers given in the data. Never invent, round up or calculate new numbers. Write hours in 24h form like "23:00" and use weekday and month names.
-- In name, legend and captions, never use commit words. Only wordLine may mention the top commit word, in a playful way. If there is no top word, wordLine says the commit words stay private.
+- In name, legend and captions, never use commit words. Only wordLine may mention the top commit word, in a playful way. If there is no top word, wordLine is an empty string.
 - The hour and embers captions describe only the deploys Netlify still keeps ("kept deploys").
 
 Return ONLY a JSON object, no prose and no code fences:

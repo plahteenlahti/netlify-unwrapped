@@ -43,7 +43,7 @@ export function ShareScene(props: {
       const { id } = (await res.json()) as { id: string };
       setState({ kind: "done", id, poster: poster.url });
     } catch {
-      setState({ kind: "error", message: "The shared sky did not answer. Try again in a moment." });
+      setState({ kind: "error", message: "Sharing failed. Try again in a minute." });
     }
   };
 
@@ -61,21 +61,21 @@ export function ShareScene(props: {
     <div className="caption share">
       {demo ? (
         <>
-          <p className="big">Your year is waiting</p>
-          <p className="line">This was a demo. Sign in with Netlify to see your own sparks, and add your year to the shared sky.</p>
+          <p className="big">Now see your own year</p>
+          <p className="line">That was a made-up team. Sign in with Netlify to load your real builds.</p>
           <div className="actions">
             <button className="primary" onClick={props.onSignIn}>
               Sign in with Netlify
             </button>
             <button className="secondary" onClick={props.onExit}>
-              Back to the shared sky
+              Back to start
             </button>
           </div>
         </>
       ) : state.kind === "done" ? (
         <>
-          <p className="big">Your star is lit</p>
-          <p className="line">Your year now shines in the shared sky. Send the link to someone who shipped with you.</p>
+          <p className="big">Your year is in the sky</p>
+          <p className="line">Send the link to someone who shipped with you.</p>
           <div className="linkrow">
             <a href={link} target="_blank" rel="noreferrer">
               {link.replace(/^https?:\/\//, "")}
@@ -83,7 +83,7 @@ export function ShareScene(props: {
             <button className="secondary" onClick={copy}>
               {copied ? "Copied" : "Copy link"}
             </button>
-            <a className="secondary" href={state.poster} download="fox-fires-2026.jpg">
+            <a className="secondary" href={state.poster} download="unwrapped-2026.jpg">
               Save poster
             </a>
           </div>
@@ -91,20 +91,20 @@ export function ShareScene(props: {
       ) : (
         <>
           <p className="big">Add your year to the shared sky</p>
-          <p className="line">We save your legend, your weekly and hourly counts and a poster. No project names, no commit titles, no token.</p>
+          <p className="line">We save the legend, your weekly and hourly counts, and a poster. Never project names, commit titles or your token.</p>
           {stats.firstName && (
             <label className="check">
               <input type="checkbox" checked={withName} onChange={(e) => setWithName(e.target.checked)} />
-              Show my first name, {stats.firstName}, on my sky's page
+              Show my first name ({stats.firstName}) on the page
             </label>
           )}
           <div className="actions">
             <button className="primary" disabled={!props.token || state.kind === "busy"} onClick={share}>
-              {state.kind === "busy" ? "Lighting your star" : "Share my sky"}
+              {state.kind === "busy" ? "Sharing" : "Share my year"}
             </button>
           </div>
-          {props.legendState === "loading" && <p className="fact">Writing your legend first.</p>}
-          {props.legendState === "template" && !props.token && <p className="fact">Sharing is not available right now. Your story above is still yours.</p>}
+          {props.legendState === "loading" && <p className="fact">Your legend is still being written.</p>}
+          {props.legendState === "template" && !props.token && <p className="fact">Sharing is off right now. Your story above still works.</p>}
           {state.kind === "error" && (
             <p className="error" role="alert">
               {state.message}
@@ -113,8 +113,8 @@ export function ShareScene(props: {
         </>
       )}
       <aside className="netlifyi">
-        <p className="nf-title">Follow 2027 from your phone</p>
-        <p>Netli.fyi is a Netlify app for iPhone and Android. It shows your deploys, builds and forms, and tells you when a deploy fails.</p>
+        <p className="nf-title">Netli.fyi, for iPhone and Android</p>
+        <p>Your deploys, builds and form submissions on your phone, with a push when a deploy fails.</p>
         <a className="nf-link" href="https://netli.fyi/get" target="_blank" rel="noreferrer">
           Get Netli.fyi
         </a>

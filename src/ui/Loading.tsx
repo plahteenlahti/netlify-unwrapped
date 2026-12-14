@@ -27,7 +27,7 @@ export function Loading({ engine, progress, onCancel }: { engine: SkyEngine; pro
   return (
     <main className="loading">
       <header className="bar">
-        <span className="mark">Fox Fires</span>
+        <span className="mark">Unwrapped</span>
         <button className="link" onClick={onCancel}>
           Cancel
         </button>

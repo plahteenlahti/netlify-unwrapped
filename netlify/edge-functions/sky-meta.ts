@@ -19,7 +19,7 @@ export default async (request: Request, context: Context) => {
     const sky = (await skyRes.json()) as { name: string; legend: string; hasPoster: boolean };
     if (typeof sky?.name !== "string" || typeof sky?.legend !== "string") return page;
 
-    const title = esc(`${sky.name} - Fox Fires`);
+    const title = esc(`${sky.name} - Unwrapped`);
     const description = esc(sky.legend);
     const image = sky.hasPoster ? `${url.origin}/api/skies/${id}/poster.jpg` : null;
     const tags = [

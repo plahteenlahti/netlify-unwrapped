@@ -1,7 +1,4 @@
-import "@fontsource/finlandica/400.css";
-import "@fontsource/finlandica/500.css";
-import "@fontsource/finlandica/700.css";
-import "@fontsource/newsreader/400-italic.css";
+import "@fontsource-variable/geist";
 import "./styles.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";

@@ -4,7 +4,7 @@ export function TeamPick({ teams, onPick, onCancel }: { teams: Team[]; onPick: (
   return (
     <main className="landing">
       <header className="bar">
-        <span className="mark">Fox Fires</span>
+        <span className="mark">Unwrapped</span>
         <button className="link" onClick={onCancel}>
           Cancel
         </button>

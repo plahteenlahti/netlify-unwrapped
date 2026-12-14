@@ -5,7 +5,7 @@ export async function makePoster(
   scene: number,
   text: { name: string; line: string; who: string | null },
 ): Promise<{ base64: string; url: string }> {
-  await Promise.all([document.fonts.load("700 64px Finlandica"), document.fonts.load("500 28px Finlandica")]);
+  await Promise.all([document.fonts.load('650 64px "Geist Variable"'), document.fonts.load('500 28px "Geist Variable"')]);
   const W = 1200;
   const H = 630;
   const c = document.createElement("canvas");
@@ -24,18 +24,18 @@ export async function makePoster(
   g.fillStyle = "#F4EEE3";
   g.textBaseline = "alphabetic";
   let size = 76;
-  g.font = `700 ${size}px Finlandica`;
+  g.font = `650 ${size}px "Geist Variable"`;
   while (g.measureText(text.name).width > W - 120 && size > 40) {
     size -= 4;
-    g.font = `700 ${size}px Finlandica`;
+    g.font = `650 ${size}px "Geist Variable"`;
   }
   g.fillText(text.name, 60, H - 110);
-  g.font = "500 30px Finlandica";
+  g.font = '500 30px "Geist Variable"';
   g.fillStyle = "rgba(244,238,227,0.82)";
   g.fillText(text.line, 60, H - 62);
-  g.font = "500 24px Finlandica";
+  g.font = '500 24px "Geist Variable"';
   g.fillStyle = "rgba(89,242,176,0.9)";
-  const foot = text.who ? `${text.who}'s 2026 on Netlify  ·  foxfires.netli.fyi` : "2026 on Netlify  ·  foxfires.netli.fyi";
+  const foot = text.who ? `${text.who}'s 2026 on Netlify. wrapped.netli.fyi` : "2026 on Netlify. wrapped.netli.fyi";
   g.fillText(foot, 60, 56);
   let q = 0.88;
   let data = c.toDataURL("image/jpeg", q);

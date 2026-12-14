@@ -73,6 +73,11 @@ export function Story(props: { engine: SkyEngine; stats: YearStats; onExit: () =
     engine.setEmbers(i === 0 ? 1 : 0.15);
   }, [engine, pos]);
 
+  useEffect(() => {
+    document.body.dataset.scene = String(Math.round(pos));
+  }, [pos]);
+  useEffect(() => () => void delete document.body.dataset.scene, []);
+
   const jump = (i: number) => {
     const el = scroller.current!;
     el.scrollTo({ top: i * el.clientHeight, behavior: engine.reduce ? "auto" : "smooth" });
@@ -83,15 +88,15 @@ export function Story(props: { engine: SkyEngine; stats: YearStats; onExit: () =
   const top = stats.topProjects[0];
   const keptNote =
     k.count > 0
-      ? `From the ${plural(k.count, "deploy")} Netlify still keeps, the last ${plural(k.days, "day")}.`
-      : "Netlify keeps no recent deploys for this team, so there is nothing to show here.";
+      ? `Based on the ${plural(k.count, "deploy")} Netlify keeps from the last ${plural(k.days, "day")}.`
+      : "Netlify keeps no recent deploys for this team.";
   const active = Math.round(pos);
 
   return (
     <>
       <SceneLabels engine={engine} stats={stats} pos={pos} />
       <header className="bar fixed">
-        <span className="mark">Fox Fires</span>
+        <span className="mark">Unwrapped</span>
         <span className="who">{demo ? "Demo year" : stats.teamName}</span>
         <button className="link" onClick={props.onExit}>
           {demo ? "Exit demo" : "Sign out"}
@@ -105,23 +110,22 @@ export function Story(props: { engine: SkyEngine; stats: YearStats; onExit: () =
       <div className="story" ref={scroller}>
         <section className="scene" aria-label="Sparks">
           <div className="caption">
-            <p className="big">{fmt(t.builds)} sparks</p>
+            <p className="big">{fmt(t.builds)} builds</p>
             <p className="line">{legend.captions.sparks}</p>
             <p className="fact">
-              {plural(t.projectsWithBuilds || t.projects, "project")}, {hoursOf(t.buildMinutes)} hours of building.
-              {model.per > 1.05 ? ` Each spark here stands for ${model.per.toFixed(1)} builds.` : ""}
+              {plural(t.projectsWithBuilds || t.projects, "project")}, {hoursOf(t.buildMinutes)} hours of build time.
+              {model.per > 1.05 ? ` One spark stands for ${model.per.toFixed(1)} builds.` : ""}
             </p>
-            <p className="hint">Scroll to follow the fox</p>
           </div>
         </section>
         <section className="scene" aria-label="The year">
           <div className="caption">
-            <p className="big">{fmt(stats.brightestWeek.count)} in one week</p>
+            <p className="big">{fmt(stats.brightestWeek.count)} in a week</p>
             <p className="line">{legend.captions.year}</p>
             <p className="fact">
-              Your brightest week began {weekDate(stats.brightestWeek.index)}. You built in {stats.activeWeeks} of {stats.currentWeek + 1} weeks
-              {stats.quietStretch.length > 1 ? `, and rested ${stats.quietStretch.length} weeks in a row from ${weekDate(stats.quietStretch.start)}.` : "."}
-              {stats.weekBasis === "monthly" ? " Weeks are spread from monthly totals." : ""}
+              Your busiest week started {weekDate(stats.brightestWeek.index)}. You built in {stats.activeWeeks} of {stats.currentWeek + 1} weeks.
+              {stats.quietStretch.length > 1 ? ` Longest break: ${stats.quietStretch.length} weeks from ${weekDate(stats.quietStretch.start)}.` : ""}
+              {stats.weekBasis === "monthly" ? " Weekly bars are spread from monthly totals." : ""}
             </p>
           </div>
         </section>
@@ -130,26 +134,26 @@ export function Story(props: { engine: SkyEngine; stats: YearStats; onExit: () =
             <p className="big">{k.count ? hh(k.peakHour) : "Quiet"}</p>
             <p className="line">{k.count ? legend.captions.hour : "No recent deploys to read the hour from."}</p>
             <p className="fact">
-              {k.count ? `${weekday(k.peakWeekday)} is your busiest day. ` : ""}
+              {k.count ? `${weekday(k.peakWeekday)} was your busiest day. ` : ""}
               {keptNote}
             </p>
           </div>
         </section>
         <section className="scene" aria-label="The fells">
           <div className="caption">
-            <p className="big">{top ? top.name : "No fells yet"}</p>
-            <p className="line">{top ? `stands tallest, with ${plural(top.builds, "build")}.` : "Build something and a fell rises here."}</p>
+            <p className="big">{top ? top.name : "No projects yet"}</p>
+            <p className="line">{top ? `was your biggest project, with ${plural(top.builds, "build")}.` : "Build something and a peak rises here."}</p>
             <p className="fact">
-              {t.projectsStarted > 0 ? `You started ${plural(t.projectsStarted, "new project")} in 2026.` : "No new projects this year: you kept the old fells burning."}
+              {t.projectsStarted > 0 ? `You started ${plural(t.projectsStarted, "new project")} in 2026.` : "No new projects in 2026."}
             </p>
           </div>
         </section>
         <section className="scene" aria-label="Embers">
           <div className="caption">
-            <p className="big">{k.failed ? `${fmt(k.failed)} fell back` : "None fell"}</p>
+            <p className="big">{k.failed ? `${fmt(k.failed)} failed` : "Zero failed"}</p>
             <p className="line">{legend.captions.embers}</p>
             <p className="fact">
-              {k.medianRecoveryMin != null ? `Your median time from a failed deploy to the next good one: ${plural(k.medianRecoveryMin, "minute")}. ` : ""}
+              {k.medianRecoveryMin != null ? `Median time from a failed deploy to a good one: ${plural(k.medianRecoveryMin, "minute")}. ` : ""}
               {keptNote}
             </p>
           </div>
@@ -158,7 +162,7 @@ export function Story(props: { engine: SkyEngine; stats: YearStats; onExit: () =
           <div className="caption legend">
             <p className={legendState === "loading" ? "name pending" : "name"}>{legend.name}</p>
             <p className="tale">{legend.legend}</p>
-            {legend.wordLine && <p className="fact">Just for you: {legend.wordLine}</p>}
+            {legend.wordLine && <p className="fact">{legend.wordLine}</p>}
           </div>
         </section>
         <section className="scene" aria-label="Share">

@@ -10,8 +10,7 @@
   --muted: rgba(244, 238, 227, 0.72);
   --faint: rgba(244, 238, 227, 0.5);
   --gutter: clamp(16px, 5vw, 72px);
-  --sans: "Finlandica", system-ui, sans-serif;
-  --serif: "Newsreader", Georgia, serif;
+  --sans: "Geist Variable", system-ui, sans-serif;
   color-scheme: dark;
 }
 
@@ -28,6 +27,7 @@ body {
   font-family: var(--sans);
   font-size: 17px;
   line-height: 1.5;
+  font-feature-settings: "ss01", "tnum";
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
@@ -57,6 +57,13 @@ a {
   pointer-events: none;
   overflow: visible;
   filter: drop-shadow(0 0 6px rgba(89, 242, 176, 0.18));
+  transition: opacity 0.4s;
+}
+
+@media (max-width: 700px) {
+  body[data-scene="6"] .fox {
+    opacity: 0;
+  }
 }
 
 .fox-tail {
@@ -92,9 +99,9 @@ a {
 }
 
 .mark {
-  font-weight: 700;
-  font-size: 1.15rem;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
   background: none;
   border: 0;
   padding: 0;
@@ -141,10 +148,10 @@ a {
 }
 
 h1 {
-  font-size: clamp(2.3rem, 5.4vw, 4.6rem);
+  font-size: clamp(2.2rem, 4.4vw, 3.9rem);
   line-height: 1.02;
-  letter-spacing: -0.025em;
-  font-weight: 700;
+  letter-spacing: -0.045em;
+  font-weight: 600;
   margin: 0 0 1rem;
   text-wrap: balance;
 }
@@ -156,10 +163,9 @@ h1 {
   max-width: 32rem;
 }
 
-.lede em,
-.tale {
-  font-family: var(--serif);
-  font-style: italic;
+.lede em {
+  font-style: normal;
+  color: var(--bone);
 }
 
 .actions {
@@ -174,22 +180,29 @@ h1 {
   display: inline-flex;
   align-items: center;
   min-height: 46px;
-  padding: 0 1.2rem;
-  border-radius: 10px;
-  font-weight: 500;
+  padding: 0 1.35rem;
+  border-radius: 999px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
   cursor: pointer;
   text-decoration: none;
   transition: background 0.15s, transform 0.15s;
 }
 
 .primary {
-  background: var(--revontuli);
+  background: var(--bone);
   color: var(--kaamos);
   border: 0;
 }
 
 .primary:hover:not(:disabled) {
-  background: #7af7c2;
+  background: #fff9ef;
+}
+
+.primary:active:not(:disabled),
+.secondary:active {
+  transform: scale(0.98);
 }
 
 .primary:disabled {
@@ -232,8 +245,8 @@ h1 {
   text-align: left;
   background: rgba(7, 11, 36, 0.45);
   border: 1px solid rgba(244, 238, 227, 0.25);
-  border-radius: 10px;
-  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  padding: 0.85rem 1.1rem;
   cursor: pointer;
   font-size: 1.1rem;
 }
@@ -268,7 +281,21 @@ h1 {
   bottom: calc(clamp(24px, 6vh, 72px) + env(safe-area-inset-bottom));
   max-width: 34rem;
   padding-right: var(--gutter);
-  text-shadow: 0 1px 12px rgba(7, 11, 36, 0.8);
+  text-shadow: 0 1px 16px rgba(7, 11, 36, 0.9);
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to top right, rgba(7, 11, 36, 0.78), rgba(7, 11, 36, 0.35) 32%, rgba(7, 11, 36, 0) 58%);
+}
+
+.landing,
+.loading,
+.story {
+  z-index: 2;
 }
 
 .loading .caption {
@@ -276,33 +303,28 @@ h1 {
 }
 
 .big {
-  font-size: clamp(2.6rem, 7vw, 6rem);
-  line-height: 0.98;
-  letter-spacing: -0.035em;
-  font-weight: 700;
+  font-size: clamp(2.5rem, 5.8vw, 5.2rem);
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-weight: 600;
   margin: 0 0 0.6rem;
   font-variant-numeric: tabular-nums;
   text-wrap: balance;
 }
 
 .line {
-  font-size: clamp(1.1rem, 1.6vw, 1.35rem);
+  font-size: clamp(1.05rem, 1.4vw, 1.25rem);
   line-height: 1.4;
+  letter-spacing: -0.01em;
   margin: 0 0 0.6rem;
   text-wrap: pretty;
 }
 
 .fact {
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   color: var(--muted);
   margin: 0;
   text-wrap: pretty;
-}
-
-.hint {
-  margin: 1.25rem 0 0;
-  font-size: 0.9rem;
-  color: var(--faint);
 }
 
 .legend {
@@ -310,10 +332,10 @@ h1 {
 }
 
 .name {
-  font-size: clamp(2.8rem, 8.5vw, 7.5rem);
-  line-height: 0.95;
-  letter-spacing: -0.035em;
-  font-weight: 700;
+  font-size: clamp(2.6rem, 6.6vw, 5.8rem);
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+  font-weight: 600;
   margin: 0 0 1rem;
   text-wrap: balance;
   transition: opacity 0.6s;
@@ -324,15 +346,16 @@ h1 {
 }
 
 .tale {
-  font-size: clamp(1.2rem, 2vw, 1.6rem);
+  font-size: clamp(1.1rem, 1.6vw, 1.4rem);
   line-height: 1.45;
+  letter-spacing: -0.015em;
   margin: 0 0 1rem;
   max-width: 36rem;
   text-wrap: pretty;
 }
 
 .shared h1 {
-  font-size: clamp(2.6rem, 7vw, 6rem);
+  font-size: clamp(2.5rem, 5.8vw, 5.2rem);
 }
 
 .share {
@@ -340,7 +363,7 @@ h1 {
 }
 
 .share .big {
-  font-size: clamp(2.2rem, 5vw, 4.2rem);
+  font-size: clamp(2.1rem, 4.4vw, 3.6rem);
 }
 
 .check {
@@ -387,7 +410,7 @@ h1 {
 
 .nf-title {
   color: var(--bone);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 1.1rem;
 }
 
@@ -451,7 +474,7 @@ h1 {
 
 .lbl.strong {
   color: var(--bone);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 @media (max-width: 700px) {

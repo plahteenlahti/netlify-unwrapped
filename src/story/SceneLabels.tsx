@@ -39,7 +39,7 @@ export function SceneLabels({ engine, stats, pos }: { engine: SkyEngine; stats: 
     }
     fellPeaks(stats, v).forEach((pk, i) => {
       const p = toScreen(v, pk.x, pk.base - 0.04);
-      out.push({ key: `p${i}`, scene: 3, ...p, text: pk.name, strong: i === 0 });
+      if (i === 0 || !v.portrait) out.push({ key: `p${i}`, scene: 3, ...p, text: pk.name, strong: i === 0 });
       const q = toScreen(v, pk.x, pk.base + pk.h + 0.04);
       out.push({ key: `pc${i}`, scene: 3, ...q, text: fmt(pk.builds) });
     });
@@ -52,7 +52,7 @@ export function SceneLabels({ engine, stats, pos }: { engine: SkyEngine; stats: 
         const o = Math.max(0, 1 - Math.abs(pos - l.scene) * 2.5);
         if (o <= 0) return null;
         return (
-          <span key={l.key} className={l.strong ? "lbl strong" : "lbl"} style={{ left: l.left, top: l.top, opacity: o }}>
+          <span key={l.key} className={l.strong ? "lbl strong" : "lbl"} style={{ left: l.left, top: Math.max(l.top, 72), opacity: o }}>
             {l.text}
           </span>
         );

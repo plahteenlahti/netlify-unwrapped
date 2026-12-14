@@ -44,36 +44,35 @@ export function templateLegend(req: LegendRequest): Legend {
   const day = WEEKDAYS[req.peakWeekday];
 
   const legend = hasYear
-    ? `This year a fox ran across ${plural(req.projects, "project", "projects")}, and its tail swept ${plural(req.builds, "spark", "sparks")} into the sky. ` +
-      `The fires burned brightest in ${month}, and the fox liked to run near ${hour}. ` +
-      `Over ${plural(req.buildMinutes, "minute", "minutes")} of building, the sky kept every light.`
-    : "This year the fox rested under a still sky. The snow is quiet, and the next spark is waiting.";
+    ? `A fox ran across ${plural(req.projects, "project", "projects")} this year and threw ${plural(req.builds, "spark", "sparks")} into the sky. ` +
+      `It ran hardest in ${month}, most often around ${hour}, and spent ${plural(req.buildMinutes, "minute", "minutes")} building.`
+    : "The fox slept this year. Push one build and the sky lights up.";
 
   const sparks = hasYear
-    ? `${plural(req.builds, "build", "builds")} this year: each one a spark from the fox's tail.`
-    : "No builds yet this year. The sky is ready for the first spark.";
+    ? `Each of your ${plural(req.builds, "build", "builds")} is one spark from the fox's tail.`
+    : "No builds yet this year.";
 
   const year = hasYear
-    ? `You built in ${plural(req.activeWeeks, "week", "weeks")}, burned brightest in ${month}` +
-      (req.quietStretch > 0 ? `, and rested for ${plural(req.quietStretch, "week", "weeks")} at most.` : ", and never went quiet.")
-    : "A quiet year. The fox waits for the first cold night.";
+    ? `Busiest in ${month}. ` +
+      (req.quietStretch > 0 ? `Your longest break was ${plural(req.quietStretch, "week", "weeks")}.` : "You never took a week off.")
+    : "No builds yet this year.";
 
   const hourCaption = req.keptCount > 0
-    ? `Your kept deploys liked ${day}s around ${hour}.`
-    : "Netlify kept no deploys to read the hour from.";
+    ? `Most of your deploys went out on ${day}s around ${hour}.`
+    : "No recent deploys to read the hour from.";
 
   const embers = req.keptCount === 0
-    ? "No kept deploys, so no fallen sparks to count."
+    ? "No recent deploys to check."
     : req.failed === 0
-      ? `Not one of your ${plural(req.keptCount, "kept deploy", "kept deploys")} fell. A clean sky.`
+      ? `None of your last ${plural(req.keptCount, "deploy", "deploys")} failed.`
       : req.medianRecoveryMin !== null
-        ? `${plural(req.failed, "spark", "sparks")} fell, and you lit the next one in about ${plural(Math.round(req.medianRecoveryMin), "minute", "minutes")}.`
-        : `${plural(req.failed, "spark", "sparks")} fell, and the fox ran on.`;
+        ? `${plural(req.failed, "deploy", "deploys")} failed. You had the next one live in about ${plural(Math.round(req.medianRecoveryMin), "minute", "minutes")}.`
+        : `${plural(req.failed, "deploy", "deploys")} failed.`;
 
   const word = req.topWords[0];
   const wordLine = word
-    ? `Your favourite commit word was "${word}". The fox keeps that one secret.`
-    : "Your commit words stay with you. The fox does not tell.";
+    ? `Your most used commit word: "${word}".`
+    : "";
 
   return {
     name,
