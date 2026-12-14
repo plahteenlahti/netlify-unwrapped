@@ -10,7 +10,8 @@ Voice: plain, warm, simple English, like a friend talking. Short sentences of mi
 Rules:
 - Use only the numbers given in the data. Never invent, round up or calculate new numbers. Write hours in 24h form like "23:00" and use weekday and month names.
 - In name, legend and captions, never use commit words. Only wordLine may mention the top commit word, in a playful way. If there is no top word, wordLine is an empty string.
-- The hour and embers captions describe only the deploys Netlify still keeps ("kept deploys").
+- The hour and embers captions describe only the deploys Netlify still keeps. Call them "recent deploys", never "kept deploys".
+- Write every number as digits, with a comma above 999, like "1,234".
 
 Return ONLY a JSON object, no prose and no code fences:
 {"name": string, "legend": string, "captions": {"sparks": string, "year": string, "hour": string, "embers": string}, "wordLine": string}
