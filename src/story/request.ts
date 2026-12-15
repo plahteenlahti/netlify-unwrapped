@@ -30,12 +30,38 @@ export function toLegendRequest(s: YearStats): LegendRequest {
 
 export const localLegend = (s: YearStats): Legend => templateLegend(toLegendRequest(s));
 
-export async function fetchLegend(s: YearStats, signal?: AbortSignal): Promise<LegendResponse | null> {
+export async function fetchLegend(
+  s: YearStats,
+  token: string | null,
+  signal?: AbortSignal,
+): Promise<LegendResponse | null> {
+  if (s.source === "demo") {
+    // Precomputed AI Gateway response for the fixed Northwind Studio sample.
+    return {
+      legend: localLegend(s),
+      token: "",
+      source: "template",
+      replayAdvice: {
+        minutes: 60,
+        avoided: 6,
+        action:
+          "Compare the pull requests for the shared feature or ticket before merging. If several changes touch the same area, group them into one production deploy.",
+      },
+    };
+  }
+  if (!token || !s.teamSlug) return null;
   try {
     const res = await fetch("/api/legend", {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...toLegendRequest(s), replay: replayEvidence(compareReplays(s.kept.publishes).windows) }),
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${token}`,
+        "x-unwrapped-team": s.teamSlug,
+      },
+      body: JSON.stringify({
+        ...toLegendRequest(s),
+        replay: replayEvidence(compareReplays(s.kept.publishes).windows),
+      }),
       signal,
     });
     if (!res.ok) return null;

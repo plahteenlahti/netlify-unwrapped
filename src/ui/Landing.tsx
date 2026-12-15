@@ -105,7 +105,7 @@ export function Landing(props: {
                 . <a href={`/sky/${gallery.skies[0].id}`}>Read the latest review</a>.{" "}
               </>
             )}
-            We use your build and deploy stats for an AI recap. Saving a public copy is optional.
+            We use your build and deploy stats for the recap. We cover the AI analysis. It costs your team zero Netlify credits. Sharing is optional.
           </p>
           <Privacy onSignIn={props.onManage} />
         </div>

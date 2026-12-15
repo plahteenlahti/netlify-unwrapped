@@ -27,6 +27,7 @@ export type YearStats = {
   source: "netlify" | "demo";
   firstName: string | null;
   teamName: string;
+  teamSlug?: string;
   timeZone: string;
   generatedAt: number;
   /** Index of the current week (0..52); weeks after it are in the future. */

@@ -46,7 +46,8 @@ export function ReleaseReplay({ stats, netlifyToken, advice }: { stats: YearStat
               <p className="pick-proposal">Group related releases on <strong>{best.project}</strong> within {best.minutes} minutes.</p>
               <p className="pick-evidence">Across {plural(best.groups, "release group")}, that could have avoided {plural(best.avoided, "production deploy")} at {DEPLOY_CREDITS} credits each.</p>
               <div className="replay-advice">
-                <h4>{hasAdvice ? "AI Gateway recommendation" : "What to try"}</h4>
+                <h4>{hasAdvice ? (stats.source === "demo" ? "AI Gateway recommendation · cached demo" : "AI Gateway recommendation") : "What to try"}</h4>
+                <p className="analysis-cost">We cover the AI analysis. Your team pays zero Netlify credits.</p>
                 <p>{hasAdvice ? advice.action : "Check the changes in those releases. If they belong together, review them in one Deploy Preview and publish once. Keep urgent fixes separate."}</p>
               </div>
             </> : <p className="pick-proposal">{publishes.length ? "In this sample, every production deploy was at least an hour apart from the next one on the same project." : "There are no confirmed production deploys in this sample to compare."}</p>}

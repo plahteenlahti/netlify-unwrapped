@@ -77,7 +77,11 @@ export function Privacy({ token, onSignIn, onDeleted, onCancel, sharing }: Props
         <p>
           <strong>AI summary.</strong> A Netlify Function sends activity counts, timing and release
           comparisons to Claude through Netlify AI Gateway. Project names, commit messages and your token stay
-          out of the AI request. We keep a daily request count.
+          out of the AI request. We pay for the analysis. It uses none of your Netlify credits.
+          We verify team membership with your Netlify token and allow one AI request per team per UTC day.
+          We cache the generated text with a hashed team ID and a fingerprint of the stats.
+          The next analysis request after midnight UTC clears expired entries. We also keep a daily request count.
+          Optional Agent Runner reviews use your team’s credits only when you start one.
         </p>
         <p>
           <strong>Public links.</strong> Only when you create a link do we save your poster, summary, optional

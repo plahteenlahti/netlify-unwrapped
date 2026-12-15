@@ -1,3 +1,5 @@
+import { fetchLegend } from "../story/request";
+import { compareReplays } from "./replay";
 import { describe, expect, it } from "vitest";
 import { demoYear } from "./demo";
 
@@ -44,4 +46,12 @@ describe("demoYear", () => {
     expect(y.topProjects.map((p) => p.name)).toContain("aurora-docs");
     expect(y.topWords).toHaveLength(12);
   });
+});
+
+it("serves the cached demo advice for the winning replay without a network request", async () => {
+  const stats = demoYear();
+  const best = compareReplays(stats.kept.publishes).best!;
+  const response = await fetchLegend(stats, null);
+  expect(response?.replayAdvice).toMatchObject({ minutes: best.minutes, avoided: best.avoided });
+  expect(response?.token).toBe("");
 });

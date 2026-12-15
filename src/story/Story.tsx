@@ -43,11 +43,11 @@ export function Story(props: {
 
   useEffect(() => {
     const ac = new AbortController();
-    fetchLegend(stats, ac.signal).then((result) => {
+    fetchLegend(stats, props.netlifyToken, ac.signal).then((result) => {
       if (!ac.signal.aborted) setResponse(result);
     });
     return () => ac.abort();
-  }, [stats]);
+  }, [stats, props.netlifyToken]);
 
   const go = useCallback((next: number) => {
     if (next < 0 || next >= cards.length) return;

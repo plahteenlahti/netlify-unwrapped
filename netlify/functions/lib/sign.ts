@@ -8,6 +8,7 @@ let warned = false;
 export function signingSecret(): string {
   const s = process.env.SKY_SIGNING_SECRET;
   if (s) return s;
+  if (process.env.CONTEXT === "production") throw new Error("Missing production signing configuration");
   if (!warned) {
     warned = true;
     console.warn("SKY_SIGNING_SECRET is not set; using the dev secret");

@@ -266,6 +266,7 @@ export async function collectYear(
     source: "netlify",
     firstName,
     teamName: team.name,
+    teamSlug: team.slug,
     timeZone,
     generatedAt: nowMs,
     currentWeek,

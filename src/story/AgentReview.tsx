@@ -73,7 +73,7 @@ export function AgentReview({ example, demo, token }: { example: Publish[]; demo
   return (
     <div className="agent-review">
       <button className="agent-open" onClick={() => { dialog.current?.showModal(); setOpen(true); }}>
-        {runId ? "View agent review" : "Investigate this release"} <span aria-hidden="true">↗</span>
+        {runId ? "View agent review" : demo ? "Investigate this release" : "Agent review · uses team credits"} <span aria-hidden="true">↗</span>
       </button>
       <dialog ref={dialog} onClose={() => setOpen(false)} aria-labelledby="review-title">
         <div className="review-top"><span>Netlify Agent Runners · Ask mode</span>

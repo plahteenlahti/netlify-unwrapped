@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   queries: [] as { text: string; values: unknown[] }[],
   rows: new Map<string, Record<string, unknown>>(),
   budget: 0,
+  claims: new Map<string,{fingerprint:unknown,result?:unknown}>(),
+  calls: 0,
   ai: null as string | null,
 }));
 
@@ -15,6 +17,20 @@ vi.mock("@netlify/database", () => ({
     sql: (strings: TemplateStringsArray, ...values: unknown[]) => {
       const text = strings.join("?").replace(/\s+/g, " ").trim();
       state.queries.push({ text, values });
+      if (text.startsWith("INSERT INTO daily_analysis")) {
+        const key = String(values[0]);
+        if (state.claims.has(key)) return Promise.resolve([]);
+        state.claims.set(key,{fingerprint:values[2]});
+        return Promise.resolve([{day:values[1]}]);
+      }
+      if (text.startsWith("SELECT result FROM daily_analysis")) {
+        const entry = state.claims.get(String(values[0]));
+        return Promise.resolve(entry?.fingerprint === values[2] ? [entry] : []);
+      }
+      if (text.startsWith("UPDATE daily_analysis")) {
+        state.claims.get(String(values[1]))!.result = JSON.parse(String(values[0]));
+        return Promise.resolve([]);
+      }
       if (text.startsWith("INSERT INTO legend_budget")) return Promise.resolve([{ calls: ++state.budget }]);
       if (text.startsWith("DELETE FROM skies WHERE owner_hash")) {
         const deleted = [...state.rows.values()].filter(row => row.owner_hash === values[0]);
@@ -54,6 +70,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
     messages = {
       create: async () => {
+        state.calls++;
         if (!state.ai) throw new Error("no gateway");
         return { content: [{ type: "text", text: state.ai }] };
       },
@@ -66,16 +83,20 @@ const { default: skies } = await import("../skies.mts");
 
 const ctx = (params: Record<string, string> = {}) => ({ params }) as unknown as Context;
 const post = (url: string, body: unknown) =>
-  new Request(url, { method: "POST", headers:{authorization:"Bearer test"}, body: typeof body === "string" ? body : JSON.stringify(body) });
+  new Request(url, { method: "POST", headers:{authorization:"Bearer test","x-unwrapped-team":"north"}, body: typeof body === "string" ? body : JSON.stringify(body) });
 
 afterEach(() => vi.unstubAllGlobals());
 
 beforeEach(() => {
   state.rows.clear();
+  state.claims.clear();
+  state.calls = state.budget = 0;
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    expect(url).toBe("https://api.netlify.com/api/v1/user");
+
     const auth = new Headers(init.headers).get("authorization");
     if (auth === "Bearer bad") return new Response(null, {status:401});
+    if (url.endsWith("/accounts")) return Response.json([{id:"team1",slug:"north"},{id:"team2",slug:"south"}]);
+    expect(url).toBe("https://api.netlify.com/api/v1/user");
     return Response.json({id: auth === "Bearer other" ? "second" : "first"});
   });
   state.queries = [];
@@ -114,6 +135,7 @@ describe("POST /api/legend", () => {
     const request = { ...goodRequest(), replay };
     const action = "Check which changes belong on the same pull request before merging.";
     for (const [minutes, avoided, expected] of [[15, 2, false], [30, 5, true], [60, 5, false]] as const) {
+      state.claims.clear();
       state.ai = JSON.stringify({ name: "The Winter Fox", replayAdvice: { minutes, avoided, action } });
       const response = await legend(post("http://x/api/legend", request), ctx());
       const body = await response.json() as LegendResponse;
@@ -123,6 +145,26 @@ describe("POST /api/legend", () => {
     }
     const invalid = { ...request, replay: [{ ...replay[0], project: "private-name" }] };
     expect((await legend(post("http://x/api/legend", invalid), ctx())).status).toBe(400);
+  });
+
+  it("shares one daily call across members, concurrent requests and changed stats", async () => {
+    state.ai = JSON.stringify({name:"Your Netlify year", legend:"You ran 1,234 builds."});
+    const call = async (slug:string, user:string, builds = 1234) => {
+      const request = post("http://x/api/legend",{...goodRequest(), builds});
+      request.headers.set("x-unwrapped-team",slug);
+      request.headers.set("authorization",user);
+      return (await legend(request,ctx())).json();
+    };
+    await call("north","");
+    await call("north","Bearer bad");
+    await call("unknown","Bearer test");
+    expect(state.calls).toBe(0);
+    await Promise.all([call("north","Bearer test"),call("north","Bearer other")]);
+    expect((await call("north","Bearer other")).source).toBe("ai");
+    expect((await call("north","Bearer test",22)).source).toBe("template");
+    expect(state.calls).toBe(1);
+    await call("south","Bearer test");
+    expect(state.calls).toBe(2);
   });
 
   it("uses the template when the daily budget is spent", async () => {

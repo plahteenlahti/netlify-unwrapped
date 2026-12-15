@@ -73,9 +73,9 @@ const HOUR_WEIGHTS = [
 ];
 const WEEKDAY_WEIGHTS = [1.0, 1.5, 1.6, 1.45, 0.9, 0.3, 0.35];
 
-export function demoYear(seed = 2026, now = new Date()): YearStats {
+export function demoYear(seed = 2026, now = new Date("2026-12-15T06:28:00Z")): YearStats {
   const rand = mulberry32(seed);
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timeZone = "Europe/Amsterdam";
   const nowMs = now.getTime();
   const currentWeek = currentWeekOf(nowMs, timeZone);
 

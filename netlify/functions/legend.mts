@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Config, Context } from "@netlify/functions";
 import type { LegendRequest, LegendResponse, SkyPayload } from "../../src/shared/api";
 import { templateLegend } from "../../src/shared/legend-template";
-import { sql } from "./lib/db";
+import { dailyAnalysis } from "./lib/daily-analysis";
 import { SYSTEM_PROMPT, checkedReplayAdvice, extractJson, mergeLegend, userMessage } from "./lib/legend-ai";
 import { signPayload, signingSecret } from "./lib/sign";
 import { validateLegendRequest } from "./lib/validate";
@@ -15,22 +15,6 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
-
-async function withinBudget(): Promise<boolean> {
-  const db = sql();
-  if (!db) return true;
-  const cap = Number(process.env.LEGEND_DAILY_CAP) || 500;
-  try {
-    const rows = await db<{ calls: number }>`
-      INSERT INTO legend_budget (day, calls) VALUES (current_date, 1)
-      ON CONFLICT (day) DO UPDATE SET calls = legend_budget.calls + 1
-      RETURNING calls`;
-    return Number(rows[0]?.calls ?? 0) <= cap;
-  } catch (e) {
-    console.warn("legend budget check failed:", (e as Error).message);
-    return true;
-  }
-}
 
 async function aiLegend(req: LegendRequest) {
   try {
@@ -75,7 +59,7 @@ export default async (request: Request, _context: Context) => {
   if (!req) return json({ error: "Invalid request" }, 400);
 
   const aiConfigured = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_BASE_URL);
-  const ai = aiConfigured && (await withinBudget()) ? await aiLegend(req) : null;
+  const ai = aiConfigured ? await dailyAnalysis(request, userMessage(req), () => aiLegend(req)) : null;
   const legend = ai?.legend ?? templateLegend(req);
 
   const payload: SkyPayload = {
