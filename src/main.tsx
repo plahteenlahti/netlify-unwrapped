@@ -1,5 +1,6 @@
 import "@fontsource-variable/geist";
 import "./styles.css";
+import "./report.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 

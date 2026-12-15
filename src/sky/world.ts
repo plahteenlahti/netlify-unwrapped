@@ -25,7 +25,8 @@ export function makeView(w: number, h: number): View {
 }
 
 export const farRidge = (v: View, x: number) =>
-  v.horizon + 0.17 + 0.065 * Math.sin(0.9 * x + 1.0) + 0.035 * Math.sin(2.3 * x + 0.3) + 0.012 * Math.sin(6.1 * x + 2.0);
+  v.horizon + .12 + .23 * (1 - 2 * Math.abs(x * .89 + .18 - Math.floor(x * .89 + .18) - .5))
+    + .027 * Math.sin(13 * x) + .015 * Math.sin(31 * x);
 
 export const midRidge = (v: View, x: number) =>
   v.horizon + 0.07 + 0.05 * Math.sin(1.4 * x + 2.2) + 0.022 * Math.sin(3.7 * x + 0.9);

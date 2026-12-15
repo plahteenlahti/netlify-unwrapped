@@ -1,3 +1,4 @@
+import type { Publish } from "./replay";
 export const YEAR = 2026;
 export const WEEKS = 53;
 
@@ -53,7 +54,9 @@ export type YearStats = {
 
   /** Deploys Netlify still keeps (it deletes older ones). */
   kept: {
+    publishes: Publish[];
     count: number;
+    oldestAt: number | null;
     /** Days covered, from the oldest kept deploy to now. */
     days: number;
     hours: number[]; // 24

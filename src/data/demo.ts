@@ -69,7 +69,7 @@ function weekShape(w: number): number {
 
 const HOUR_WEIGHTS = [
   0.6, 0.3, 0.15, 0.05, 0.05, 0.05, 0.1, 0.4, 1.2, 2.2, 2.6, 2.4, 1.6, 2.0, 2.4, 2.3, 2.0, 1.6, 1.1, 1.2, 1.8, 2.6,
-  3.6, 2.2,
+  5.8, 2.2,
 ];
 const WEEKDAY_WEIGHTS = [1.0, 1.5, 1.6, 1.45, 0.9, 0.3, 0.35];
 
@@ -109,7 +109,14 @@ export function demoYear(seed = 2026, now = new Date()): YearStats {
     if (at > nowMs) continue;
     const project = PROJECTS[active[pick(rand, active.map((j) => PROJECTS[j].share))]].name;
     const failed = rand() < 0.12;
-    raw.push({ at, failed, project });
+    const production = i % 4 !== 0;
+    raw.push({ at, failed, project, publish: production && !failed ? { project, at } : undefined });
+    if (production && !failed && i % 13 === 0) {
+      for (const minutes of [12, 39]) {
+        const followUp = at + minutes * 60_000;
+        if (followUp <= nowMs) raw.push({ at: followUp, failed: false, project, publish: { project, at: followUp } });
+      }
+    }
     if (failed) {
       const fixAt = at + Math.round((5 + rand() * 18) * 60_000);
       if (fixAt <= nowMs) raw.push({ at: fixAt, failed: false, project });

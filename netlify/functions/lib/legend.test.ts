@@ -26,9 +26,9 @@ describe("templateLegend", () => {
     }
   });
 
-  it("names the fox by hour and season", () => {
-    expect(templateLegend({ ...goodRequest(), peakHour: 2, brightestWeek: 1 }).name).toBe("The Midnight Fox of Winter");
-    expect(templateLegend({ ...goodRequest(), peakHour: 7, brightestWeek: 26 }).name).toBe("The Dawn Fox of Summer");
+  it("uses the source measurement in the summary", () => {
+    expect(templateLegend(goodRequest()).legend).toContain("1,234 builds");
+    expect(templateLegend({ ...goodRequest(), weekBasis: "deploys" }).legend).toContain("1,234 recent deploys");
   });
 
   it("keeps commit words out of public fields", () => {
@@ -41,13 +41,13 @@ describe("templateLegend", () => {
 
 describe("AI legend parsing", () => {
   const ai = {
-    name: "The Night Fox",
-    legend: "Your tail swept 1,234 sparks across 12 projects. The sky burned brightest in June.",
+    name: "Your Netlify year",
+    legend: "You ran 1,234 builds across 12 projects.",
     captions: {
-      sparks: "1,234 sparks this year.",
+      sparks: "1,234 builds this year.",
       year: "You built in 40 weeks and rested 4 at most.",
       hour: "Thursdays around 23:00 were yours.",
-      embers: "7 sparks fell; you lit the next in 12 minutes.",
+      embers: "7 deploys failed.",
     },
     wordLine: "You typed fix more than anything. Bold.",
   };
@@ -82,9 +82,9 @@ describe("AI legend parsing", () => {
     expect(mergeLegend(null, goodRequest()).usedAi).toBe(false);
   });
 
-  it("sends only the top word to the model", () => {
+  it("keeps commit words out of the model request", () => {
     const m = userMessage(goodRequest());
-    expect(m).toContain('"fix"');
+    expect(m).not.toContain('"fix"');
     expect(m).not.toContain("readme");
   });
 });

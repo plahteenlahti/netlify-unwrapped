@@ -2,7 +2,7 @@ import type { Team } from "../data/types";
 
 export function TeamPick({ teams, onPick, onCancel }: { teams: Team[]; onPick: (slug: string) => void; onCancel: () => void }) {
   return (
-    <main className="landing">
+    <main className="landing service-screen">
       <header className="bar">
         <span className="mark">Unwrapped</span>
         <button className="link" onClick={onCancel}>
@@ -10,7 +10,7 @@ export function TeamPick({ teams, onPick, onCancel }: { teams: Team[]; onPick: (
         </button>
       </header>
       <section className="landing-copy">
-        <h1>Which team's year?</h1>
+        <h1>Choose a Netlify team</h1>
         <ul className="teams">
           {teams.map((t) => (
             <li key={t.slug}>

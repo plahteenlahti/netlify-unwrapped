@@ -1,33 +1,16 @@
 import type { Legend, LegendRequest } from "../../../src/shared/api";
 import { LIMITS, WEEKDAYS, hourLabel, templateLegend, weekMonth } from "../../../src/shared/legend-template";
 
-export const SYSTEM_PROMPT = `You write a short year-in-review legend for a web developer, based on their Netlify builds.
+export const SYSTEM_PROMPT = `Write a brief Netlify year in review for a developer. Use plain English. Say build, project, deploy and production deploy. Avoid metaphors, invented nicknames, motivational lines, and guesses about what a team intended. Use only supplied numbers. Counts estimated from monthly totals are estimates. If weekBasis is deploys, the build count is a count of retained deploys instead. The busiest hour and busiest weekday are independent facts about a recent sample.
+Return JSON with keys name, legend, captions and wordLine. Name is a short plain report title of two to five words, up to 40 characters. Legend is a one- or two-sentence public summary of at most 320 characters. Captions is an object containing sparks (build count), year (weekly activity), hour (recent deploy times), and embers (failures). Each caption is at most 140 characters. These keys are internal. Use normal Netlify terms in every value. Only wordLine may mention a commit word. Otherwise set it to an empty string.`;
 
-Theme: the Finnish Lapland aurora. In Finnish the northern lights are "revontulet", fox fires: a fox runs across the snow and its tail sweeps sparks into the sky. Each build is one spark. Failed deploys are sparks that fell.
-
-Voice: plain, warm, simple English, like a friend talking. Short sentences of mixed length. Use "you". No hype, no jargon, no emoji, no em dashes, no adverbs. No "not X but Y" contrasts. No flowery lines such as "the sky kept every light". State the facts and one small image from the fox story at most per sentence.
-
-Rules:
-- Use only the numbers given in the data. Never invent, round up or calculate new numbers. Write hours in 24h form like "23:00" and use weekday and month names.
-- In name, legend and captions, never use commit words. Only wordLine may mention the top commit word, in a playful way. If there is no top word, wordLine is an empty string.
-- The hour and embers captions describe only the deploys Netlify still keeps. Call them "recent deploys", never "kept deploys".
-- Write every number as digits, with a comma above 999, like "1,234".
-
-Return ONLY a JSON object, no prose and no code fences:
-{"name": string, "legend": string, "captions": {"sparks": string, "year": string, "hour": string, "embers": string}, "wordLine": string}
-
-Limits:
-- name: 2 to 5 words, at most ${LIMITS.nameChars} characters, like "The Midnight Fox".
-- legend: 2 or 3 sentences, at most ${LIMITS.legend} characters.
-- captions: one sentence each, at most ${LIMITS.caption} characters.
-  - sparks: the year's total builds.
-  - year: the weekly rhythm, the brightest week and the longest quiet stretch.
-  - hour: the peak hour and peak weekday of kept deploys.
-  - embers: failed kept deploys and how fast they recovered.
-- wordLine: one sentence, at most ${LIMITS.wordLine} characters.`;
+function bestReplay(req: LegendRequest) {
+  return req.replay?.slice().sort((a, b) => b.avoided - a.avoided || a.minutes - b.minutes)[0];
+}
 
 export function userMessage(req: LegendRequest): string {
   const data = {
+    weekBasis: req.weekBasis ?? "weekly",
     builds: req.builds,
     buildMinutes: req.buildMinutes,
     projects: req.projects,
@@ -42,7 +25,8 @@ export function userMessage(req: LegendRequest): string {
     peakWeekday: WEEKDAYS[req.peakWeekday],
     failedKeptDeploys: req.failed,
     medianRecoveryMinutes: req.medianRecoveryMin === null ? null : Math.round(req.medianRecoveryMin),
-    topCommitWord: req.topWords[0] ?? null,
+    leadingProjectInEachReleaseWindow: req.replay,
+    highestSavingAtShortestDelay: bestReplay(req),
   };
   return `Data for 2026:\n${JSON.stringify(data, null, 2)}`;
 }
@@ -90,7 +74,7 @@ export function mergeLegend(raw: unknown, req: LegendRequest): { legend: Legend;
 
   const pick = (value: unknown, max: number, fb: string, allowWords = false) => {
     const t = clean(value);
-    if (!t || t.length > max || !numbersOk(t, allowed)) return fb;
+    if (!t || t.length > max || (!allowWords && /\b(sparks?|embers?|fells?|fox|aurora)\b/i.test(t)) || !numbersOk(t, allowed)) return fb;
     if (!allowWords && mentions(t, words)) return fb;
     used++;
     return t;
@@ -112,4 +96,15 @@ export function mergeLegend(raw: unknown, req: LegendRequest): { legend: Legend;
     wordLine: pick(o.wordLine, LIMITS.wordLine, fallback.wordLine, true),
   };
   return { legend, usedAi: used > 0 };
+}
+
+export function checkedReplayAdvice(raw: unknown, req: LegendRequest) {
+  const best = bestReplay(req);
+  if (!best || !raw || typeof raw !== "object" || !("replayAdvice" in raw)) return;
+  const advice = raw.replayAdvice;
+  if (!advice || typeof advice !== "object" || !("minutes" in advice) || advice.minutes !== best.minutes ||
+      !("avoided" in advice) || advice.avoided !== best.avoided || !("action" in advice)) return;
+  const action = clean(advice.action);
+  if (!action || action.length > 240 || /[0-9$€£<>]/.test(action)) return;
+  return { minutes: best.minutes, avoided: best.avoided, action };
 }

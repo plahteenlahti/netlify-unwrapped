@@ -22,7 +22,8 @@ uniform float uTime, uAspect, uHorizon, uAurora, uBase, uPx, uReduce, uStars;
 uniform sampler2D uData;
 uniform vec3 uPole;
 ${common}
-float farR(float x){ return uHorizon+0.17+0.065*sin(0.9*x+1.0)+0.035*sin(2.3*x+0.3)+0.012*sin(6.1*x+2.0); }
+float fell(float x){ return 1.-2.*abs(fract(x*.89+.18)-.5); }
+float farR(float x){ return uHorizon+.12+.23*fell(x)+.027*sin(13.*x)+.015*sin(31.*x); }
 float midR(float x){ return uHorizon+0.07+0.05*sin(1.4*x+2.2)+0.022*sin(3.7*x+0.9); }
 float nearR(float x){ return uHorizon-0.08+0.035*sin(1.1*x+0.5)+0.015*sin(4.1*x+2.0); }
 
@@ -32,8 +33,8 @@ vec3 aurora(vec2 p, float t){
   vec3 acc = vec3(0.);
   for(int i=0;i<3;i++){
     float fi = float(i);
-    float base = uBase + fi*0.085 + 0.075*sin(p.x*0.8+fi*1.7+t*0.045)
-               + 0.035*sin(p.x*2.7+fi*2.3+t*0.11)
+    float base = uBase + fi*0.085 + 0.17*sin(p.x*1.6+fi*1.4+t*0.065)
+               + 0.085*sin(p.x*3.1+fi*1.5+t*0.10)
                + 0.06*(fbm(vec2(p.x*0.45+fi*4.0, t*0.025+fi))-0.5);
     float dy = p.y - base;
     float hgt = mix(0.14, 0.78, d)*(1.0-0.18*fi);
@@ -45,7 +46,8 @@ vec3 aurora(vec2 p, float t){
     float a = (up*down*ray + edge*ray)*mix(0.22,1.0,d)*(1.15-0.3*fi);
     float hh = max(dy,0.)/hgt;
     vec3 c = mix(vec3(0.35,0.95,0.69), vec3(0.18,0.83,0.79), smoothstep(0.05,0.5,hh));
-    c = mix(c, vec3(0.55,0.42,1.0), smoothstep(0.4,1.15,hh));
+    c = mix(c, vec3(0.78,0.48,1.0), smoothstep(0.4,1.15,hh));
+    c = mix(c, vec3(1.,0.61,0.31), 0.38*smoothstep(0.55, 1., sin(p.x*1.3+fi*2.1))*exp(-abs(dy)*12.));
     acc += c*a;
   }
   return acc*uAurora;
@@ -78,10 +80,21 @@ void main(){
 
   vec3 farC = mix(vec3(0.115,0.17,0.36), vec3(0.16,0.22,0.43), smoothstep(fy-0.05, fy, p.y)) + glow*0.1;
   farC += vec3(0.6,0.7,0.85)*0.12*smoothstep(0.012, 0.0, fy-p.y)*smoothstep(-e, e, fy-p.y);
+  float face = smoothstep(-.3,.5, sin(p.x*5.59+1.13) + .25*sin(p.x*31.));
+  float cap = .014 + .060*face + .024*abs(sin(p.x*20.));
+  farC = mix(farC, vec3(.43,.48,.66)+glow*.1, .72 * smoothstep(fy-cap-e, fy-cap+e, p.y));
   col = mix(col, farC, smoothstep(-e, e, fy-p.y));
 
   vec3 midC = mix(vec3(0.05,0.075,0.18), vec3(0.075,0.11,0.245), smoothstep(my-0.08, my, p.y)) + glow*0.05;
   midC += vec3(0.6,0.7,0.85)*0.07*smoothstep(0.008, 0.0, my-p.y);
+  // Each hash fixes a tree's height and lean in world space.
+  float cell = floor(p.x*46.);
+  float localX = fract(p.x*46.)-.5;
+  float treeH = .018+.061*h21(vec2(cell,7.));
+  float treeY = (p.y-my)/treeH;
+  float width = (.51-.45*clamp(treeY,0.,1.))*(.76+.24*fract(treeY*3.));
+  float needles = (1.-smoothstep(width-.07,width+.07,abs(localX+.09*treeY))) * (1.-smoothstep(.95,1.,treeY));
+  col = mix(col, midC*.76, needles*smoothstep(-e,e,p.y-my));
   col = mix(col, midC, smoothstep(-e, e, my-p.y));
 
   float depth = clamp((ny-p.y)/(ny+1.0), 0., 1.);

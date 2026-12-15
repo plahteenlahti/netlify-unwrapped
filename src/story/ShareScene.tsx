@@ -1,124 +1,166 @@
-import { useState } from "react";
+import { NetlifyMark, Privacy } from "../ui/Privacy";
+import { useEffect, useRef, useState } from "react";
 import type { YearStats } from "../data/types";
 import type { Legend } from "../shared/api";
-import type { SkyEngine } from "../sky/engine";
 import { makePoster } from "../sky/poster";
-import { fmt } from "./format";
+import { plural } from "./format";
 
-type State = { kind: "idle" } | { kind: "busy" } | { kind: "done"; id: string; poster: string } | { kind: "error"; message: string };
-
-export function ShareScene(props: {
-  engine: SkyEngine;
+export function ShareScene({
+  stats,
+  legend,
+  token,
+  loading,
+  busy,
+  setBusy,
+  netlifyToken,
+  onManage,
+  onSignIn,
+}: {
   stats: YearStats;
   legend: Legend;
   token: string | null;
-  legendState: "loading" | "ai" | "template";
+  loading: boolean;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+  netlifyToken: string | null;
+  onManage: () => void;
   onSignIn: () => void;
-  onExit: () => void;
 }) {
-  const { stats, legend } = props;
-  const [state, setState] = useState<State>({ kind: "idle" });
-  const [withName, setWithName] = useState(false);
-  const [copied, setCopied] = useState(false);
   const demo = stats.source === "demo";
-  const link = state.kind === "done" ? `${location.origin}/sky/${state.id}` : "";
+  const [withName, setWithName] = useState(false);
+  const name = withName ? stats.firstName : null;
+  const [preview, setPreview] = useState<{ name: string | null; url: string; base64: string }>();
 
-  const share = async () => {
-    if (!props.token) return;
-    setState({ kind: "busy" });
-    try {
-      const who = withName ? stats.firstName : null;
-      const poster = await makePoster(props.engine, 5, {
-        name: legend.name,
-        line: `${fmt(stats.totals.builds)} sparks, ${fmt(stats.totals.projectsWithBuilds || stats.totals.projects)} projects`,
-        who,
+  const [id, setId] = useState("");
+  const [message, setMessage] = useState("");
+  const started = useRef(false);
+  useEffect(() => {
+    let closed = false;
+    makePoster(stats, name)
+      .then((card) => {
+        if (!closed) setPreview({ name, ...card });
+      })
+      .catch(() => {
+        if (!closed) setMessage("The poster could not load. Refresh the page to try again.");
       });
-      props.engine.setProgress(6);
-      const res = await fetch("/api/skies", {
+    return () => {
+      closed = true;
+    };
+  }, [stats, name]);
+  const ready = preview && preview.name === name;
+  const publicLink = `${location.origin}/sky/${id}`;
+  async function publish() {
+    if (!netlifyToken || !token || !ready || started.current) return;
+    started.current = true;
+    setBusy(true);
+    setMessage("");
+    try {
+      const r = await fetch("/api/skies", {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token: props.token, firstName: who ?? undefined, poster: poster.base64 }),
+        headers: { "content-type": "application/json", Authorization: `Bearer ${netlifyToken}` },
+        body: JSON.stringify({ token, firstName: name ?? undefined, poster: preview.base64 }),
       });
-      if (!res.ok) throw new Error(String(res.status));
-      const { id } = (await res.json()) as { id: string };
-      setState({ kind: "done", id, poster: poster.url });
+      if (!r.ok) throw new Error();
+      const body = await r.json();
+      if (!/^[A-Za-z0-9]{10}$/.test(body.id)) throw new Error();
+      setId(body.id);
+      setMessage("Your public link is ready.");
     } catch {
-      setState({ kind: "error", message: "Sharing failed. Try again in a minute." });
+      setMessage("We couldn’t create the link. Try again.");
+      started.current = false;
+    } finally {
+      setBusy(false);
     }
-  };
-
-  const copy = async () => {
+  }
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(publicLink);
+      setMessage("Link copied.");
     } catch {
-      setCopied(false);
+      setMessage("Select the public link below to copy it.");
     }
-  };
-
+  }
+  async function nativeShare() {
+    try {
+      await navigator.share({ title: "My 2026 on Netlify", url: publicLink });
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setMessage("Use Copy link to share your review.");
+    }
+  }
+  const alt = `2026 on Netlify. ${plural(stats.totals.builds, stats.weekBasis === "deploys" ? "recent deploy" : "build")} across ${plural(stats.totals.projectsWithBuilds, "project")}. Illustrated winter landscape with a weekly activity chart.`;
   return (
-    <div className="caption share">
-      {demo ? (
-        <>
-          <p className="big">Now see your own year</p>
-          <p className="line">That was a made-up team. Sign in with Netlify to load your real builds.</p>
-          <div className="actions">
-            <button className="primary" onClick={props.onSignIn}>
-              Sign in with Netlify
-            </button>
-            <button className="secondary" onClick={props.onExit}>
-              Back to start
-            </button>
-          </div>
-        </>
-      ) : state.kind === "done" ? (
-        <>
-          <p className="big">Your year is in the sky</p>
-          <p className="line">Send the link to someone who shipped with you.</p>
-          <div className="linkrow">
-            <a href={link} target="_blank" rel="noreferrer">
-              {link.replace(/^https?:\/\//, "")}
-            </a>
-            <button className="secondary" onClick={copy}>
-              {copied ? "Copied" : "Copy link"}
-            </button>
-            <a className="secondary" href={state.poster} download="unwrapped-2026.jpg">
-              Save poster
-            </a>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="big">Add your year to the shared sky</p>
-          <p className="line">We save the legend, your weekly and hourly counts, and a poster. Never project names, commit titles or your token.</p>
-          {stats.firstName && (
-            <label className="check">
-              <input type="checkbox" checked={withName} onChange={(e) => setWithName(e.target.checked)} />
-              Show my first name ({stats.firstName}) on the page
-            </label>
-          )}
-          <div className="actions">
-            <button className="primary" disabled={!props.token || state.kind === "busy"} onClick={share}>
-              {state.kind === "busy" ? "Sharing" : "Share my year"}
-            </button>
-          </div>
-          {props.legendState === "loading" && <p className="fact">Your legend is still being written.</p>}
-          {props.legendState === "template" && !props.token && <p className="fact">Sharing is off right now. Your story above still works.</p>}
-          {state.kind === "error" && (
-            <p className="error" role="alert">
-              {state.message}
+    <>
+      <div className="share-intro">
+        <h1 tabIndex={-1}>
+          Share your <em>year.</em>
+        </h1>
+        <p>
+          {demo
+            ? "Sign in for an AI recap of your builds and deploys. Sharing is optional."
+            : "Send your team a look back at what you built together."}
+        </p>
+      </div>
+      <figure className="share-preview">
+        {ready && <img width="1200" height="630" src={preview.url} alt={alt} />}
+        <figcaption>{legend.legend}</figcaption>
+      </figure>
+      <div className="share-controls">
+        {!demo && !id && (
+          <>
+            <p className="share-privacy">
+              Your poster, summary and activity counts will be public until you delete them under Contents →
+              Data &amp; deletion. Project names and credit estimates stay private.
             </p>
+            {stats.firstName && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={withName}
+                  disabled={busy}
+                  onChange={(e) => setWithName(e.target.checked)}
+                />
+                Include my first name ({stats.firstName})
+              </label>
+            )}
+          </>
+        )}
+        <div className="actions">
+          {demo ? (
+            <button className="primary netlify-login" onClick={onSignIn}>
+              <NetlifyMark />
+              Create my year in review
+            </button>
+          ) : id ? (
+            <>
+              {typeof navigator.share === "function" && (
+                <button className="primary" onClick={nativeShare}>
+                  Share my year
+                </button>
+              )}
+              <button className="secondary" onClick={copy}>
+                Copy link
+              </button>
+              <a className="secondary" href={`/api/skies/${id}/poster.jpg`} download="my-netlify-year.jpg">
+                Save poster
+              </a>
+            </>
+          ) : (
+            <button className="primary" onClick={publish} disabled={!ready || !token || busy}>
+              {busy ? "Creating link…" : "Create public link"}
+            </button>
           )}
-        </>
-      )}
-      <aside className="netlifyi">
-        <p className="nf-title">Netli.fyi, for iPhone and Android</p>
-        <p>Your deploys, builds and form submissions on your phone, with a push when a deploy fails.</p>
-        <a className="nf-link" href="https://netli.fyi/get" target="_blank" rel="noreferrer">
-          Get Netli.fyi
-        </a>
-      </aside>
-    </div>
+        </div>
+        {demo && <Privacy onSignIn={onManage} />}
+        {id && (
+          <a className="public-link" href={publicLink}>
+            {publicLink}
+          </a>
+        )}
+        {!demo && !token && (
+          <p>{loading ? "Preparing your review…" : "Link sharing is unavailable right now."}</p>
+        )}
+        <p role="status">{message}</p>
+      </div>
+    </>
   );
 }

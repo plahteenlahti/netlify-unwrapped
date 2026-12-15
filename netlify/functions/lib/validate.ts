@@ -24,7 +24,7 @@ const ARRAY_FIELDS: Record<string, [number, number]> = {
   weekdays: [7, BIG],
 };
 
-const ALLOWED_KEYS = new Set([...Object.keys(INT_FIELDS), ...Object.keys(ARRAY_FIELDS), "medianRecoveryMin", "topWords"]);
+const ALLOWED_KEYS = new Set([...Object.keys(INT_FIELDS), ...Object.keys(ARRAY_FIELDS), "medianRecoveryMin", "topWords", "replay", "weekBasis"]);
 
 const WORD = /^[a-z0-9-]{2,20}$/;
 
@@ -44,6 +44,18 @@ export function validateLegendRequest(body: unknown): LegendRequest | null {
   if (m !== null && !(typeof m === "number" && Number.isFinite(m) && m >= 0 && m <= BIG)) return null;
   const w = o.topWords;
   if (!Array.isArray(w) || w.length > 12 || !w.every((x) => typeof x === "string" && WORD.test(x))) return null;
+  if (o.weekBasis !== undefined && !["monthly", "weekly", "deploys"].includes(String(o.weekBasis))) return null;
+  if (o.replay !== undefined) {
+    if (!Array.isArray(o.replay) || o.replay.length > 3) return null;
+    const seen = new Set<number>();
+    for (const r of o.replay) {
+      if (!r || typeof r !== "object" || Object.keys(r).some(k => !["minutes", "publishes", "avoided", "groups"].includes(k))) return null;
+      if (![15, 30, 60].includes(r.minutes) || seen.has(r.minutes)) return null;
+      if (!isInt(r.publishes, 2, Number(o.keptCount)) || !isInt(r.avoided, 1, r.publishes - 1) ||
+          !isInt(r.groups, 1, Math.min(r.avoided, r.publishes - r.avoided))) return null;
+      seen.add(r.minutes);
+    }
+  }
   return {
     ...(o as LegendRequest),
     weeks: [...(o.weeks as number[])],

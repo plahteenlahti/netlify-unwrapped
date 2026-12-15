@@ -3,7 +3,7 @@ import type { Gallery } from "../shared/api";
 import { farRidge, nearRidge, poleStar, skyHalfWidth, tailTip, type View } from "./world";
 
 export const MAX_SPARKS = 9000;
-export const SCENES = ["sparks", "year", "hour", "fells", "embers", "legend", "share"] as const;
+export const SCENES = ["sparks", "year", "hour", "fells", "embers", "replay", "legend", "share"] as const;
 export type SceneId = (typeof SCENES)[number];
 
 function rng(seed: number) {
@@ -204,7 +204,7 @@ export function storyLayouts(stats: YearStats, m: SparkModel, v: View): Float32A
     share.set([S.x + Math.cos(a) * d, S.y + Math.sin(a) * d, 0.08 + 0.5 * dim, 0], i * 4);
   }
 
-  return [sparks, year, hour, fells, embers, legend, share];
+  return [sparks, year, hour, fells, embers, legend, legend, share];
 }
 
 export function yearBaseline(v: View, x: number) {

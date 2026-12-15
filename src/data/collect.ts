@@ -43,6 +43,10 @@ type ApiPerSite = {
   }[];
 };
 type ApiDeploy = {
+  id?: string;
+  context?: string;
+  published_at?: string | null;
+  draft?: boolean;
   created_at?: string | null;
   state?: string | null;
   error_message?: string | null;
@@ -87,10 +91,14 @@ export async function collectYear(
   const api = createClient(token, { signal: opts.signal });
   const notes: string[] = [];
   let weeks = new Array<number>(WEEKS).fill(0);
-  const progress = (phase: Progress["phase"], fraction: number, label: string, partial = weeks) =>
+  let lastFraction = 0;
+  const progress = (phase: Progress["phase"], fraction: number, label: string, partial = weeks) => {
+    if (opts.signal?.aborted || fraction < lastFraction) return;
+    lastFraction = fraction;
     opts.onProgress?.({ phase, fraction, weeks: [...partial], label });
+  };
 
-  progress("user", 0.01, "Saying hello to Netlify");
+  progress("user", 0.01, "Checking your account");
   const user = await api.get<ApiUser>("/user");
   const firstName = firstNameOf(user?.full_name);
 
@@ -121,7 +129,7 @@ export async function collectYear(
   }).length;
   const siteName = new Map(sites.map((s) => [s.id as string, s.name ?? ""]));
 
-  progress("weeks", 0.12, "Reading your year month by month");
+  progress("weeks", 0.12, "Reading monthly build totals");
   let weekBasis: YearStats["weekBasis"] = "monthly";
   let perProject = new Map<string, ProjectCount>();
   let totalsBuilds = 0;
@@ -155,7 +163,7 @@ export async function collectYear(
           windows.map(async (w, i) => {
             weekly[i] = sumBuilds(await api.get<ApiPerSite>(perSitePath(team!.slug, w)));
             done++;
-            progress("weeks", 0.25 + 0.5 * (done / windows.length), `Reading week ${done} of ${WEEKS}`, weekly);
+            progress("weeks", 0.25 + 0.5 * (done / windows.length), `Read ${done} of ${windows.length} weeks`, weekly);
           }),
         );
         weeks = weekly;
@@ -176,16 +184,15 @@ export async function collectYear(
   }
 
   progress("deploys", 0.78, "Reading recent deploys");
-  const deploySites = perSiteOk
-    ? [...perProject.values()]
-        .filter((p) => p.builds > 0 && siteName.has(p.id))
-        .sort((a, b) => b.builds - a.builds)
-        .slice(0, DEPLOY_PROJECTS)
-        .map((p) => p.id)
-    : [...sites]
-        .sort((a, b) => Date.parse(b.updated_at ?? "") - Date.parse(a.updated_at ?? "") || 0)
-        .slice(0, DEPLOY_PROJECTS)
-        .map((s) => s.id as string);
+  const byBuilds = [...perProject.values()]
+    .filter((p) => p.builds > 0 && siteName.has(p.id))
+    .sort((a, b) => b.builds - a.builds)
+    .map((p) => p.id);
+  // Direct uploads can publish a project without running a Netlify build.
+  const recentlyUpdated = [...sites]
+    .sort((a, b) => (Date.parse(b.updated_at ?? "") || 0) - (Date.parse(a.updated_at ?? "") || 0))
+    .map((s) => s.id as string);
+  const deploySites = [...new Set([...byBuilds, ...recentlyUpdated])].slice(0, DEPLOY_PROJECTS);
 
   const raw: RawDeploy[] = [];
   const deployMinutes = new Map<string, number>();
@@ -193,6 +200,7 @@ export async function collectYear(
   let deploysIncomplete = false;
   await Promise.all(
     deploySites.map(async (id) => {
+      const seen = new Set<string>();
       try {
         for (let page = 1; page <= MAX_PAGES; page++) {
           const batch = await api.get<ApiDeploy[]>(
@@ -205,9 +213,15 @@ export async function collectYear(
             if (!Number.isFinite(at)) continue;
             oldest = Math.min(oldest, at);
             if (at < start || at > nowMs) continue;
+            if (d.id && seen.has(d.id)) continue;
+            if (d.id) seen.add(d.id);
             if (d.state !== "ready" && d.state !== "error") continue;
             if (d.state === "error" && isCanceled(d)) continue;
-            raw.push({ at, failed: d.state === "error", project: id, title: d.title });
+            const publishedAt = Date.parse(d.published_at ?? "");
+            const published = d.context === "production" && !d.draft && d.state === "ready" && publishedAt >= start && publishedAt <= nowMs;
+            raw.push({ at, failed: d.state === "error", project: id, title: d.title,
+              publish: published ? { project: siteName.get(id) || id, siteId: id, deployId: d.id, at: publishedAt } : undefined,
+            });
             deployMinutes.set(id, (deployMinutes.get(id) ?? 0) + num(d.deploy_time) / 60);
           }
           if (batch.length < PER_PAGE || oldest < start) break;

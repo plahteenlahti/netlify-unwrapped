@@ -1,3 +1,4 @@
+import { compareReplays, replayEvidence } from "../data/replay";
 import type { YearStats } from "../data/types";
 import type { Legend, LegendRequest, LegendResponse } from "../shared/api";
 import { templateLegend } from "../shared/legend-template";
@@ -6,9 +7,10 @@ const int = (n: number) => Math.max(0, Math.round(n || 0));
 
 export function toLegendRequest(s: YearStats): LegendRequest {
   return {
+    weekBasis: s.weekBasis,
     builds: int(s.totals.builds),
     buildMinutes: int(s.totals.buildMinutes),
-    projects: int(s.totals.projectsWithBuilds || s.totals.projects),
+    projects: int(s.totals.projectsWithBuilds),
     projectsStarted: int(s.totals.projectsStarted),
     activeWeeks: int(s.activeWeeks),
     brightestWeek: int(s.brightestWeek.index),
@@ -22,7 +24,7 @@ export function toLegendRequest(s: YearStats): LegendRequest {
     keptDays: int(s.kept.days),
     failed: int(s.kept.failed),
     medianRecoveryMin: s.kept.medianRecoveryMin == null ? null : int(s.kept.medianRecoveryMin),
-    topWords: s.topWords.filter((w) => /^[a-z0-9-]{2,20}$/.test(w)).slice(0, 12),
+    topWords: [],
   };
 }
 
@@ -33,7 +35,7 @@ export async function fetchLegend(s: YearStats, signal?: AbortSignal): Promise<L
     const res = await fetch("/api/legend", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(toLegendRequest(s)),
+      body: JSON.stringify({ ...toLegendRequest(s), replay: replayEvidence(compareReplays(s.kept.publishes).windows) }),
       signal,
     });
     if (!res.ok) return null;

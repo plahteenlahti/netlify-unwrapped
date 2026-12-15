@@ -49,6 +49,7 @@ export class SkyEngine {
   private raf = 0;
   private start = performance.now();
   private listeners = new Set<(v: View) => void>();
+  private covered = false;
   private frozen: number | null = null;
   reduce = reduceMotion();
   view: View;
@@ -129,9 +130,15 @@ export class SkyEngine {
     };
   }
 
+  setCovered(covered: boolean) {
+    if (this.covered === covered) return;
+    this.covered = covered;
+    this.onVisibility();
+  }
+
   private onVisibility = () => {
     cancelAnimationFrame(this.raf);
-    if (!document.hidden) this.loop();
+    if (!document.hidden && !this.covered) this.loop();
   };
 
   resize = () => {

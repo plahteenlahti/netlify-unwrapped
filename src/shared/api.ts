@@ -1,5 +1,9 @@
+import type { ReplayEvidence } from "../data/replay";
+
 /** What the browser sends to POST /api/legend. Numbers only, plus private commit words. */
 export type LegendRequest = {
+  replay?: ReplayEvidence[];
+  weekBasis?: "weekly" | "monthly" | "deploys";
   builds: number;
   buildMinutes: number;
   projects: number;
@@ -30,7 +34,10 @@ export type Legend = {
   wordLine: string;
 };
 
+export type ReplayAdvice = { minutes: number; avoided: number; action: string };
+
 export type LegendResponse = {
+  replayAdvice?: ReplayAdvice;
   legend: Legend;
   source: "ai" | "template";
   /** Signed share token: base64url(JSON SkyPayload) + "." + base64url(HMAC-SHA256). */

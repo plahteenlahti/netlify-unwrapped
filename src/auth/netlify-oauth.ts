@@ -1,7 +1,7 @@
 const STATE_KEY = "ff-oauth-state";
 
-export function startSignIn(clientId: string, redirectUri: string): void {
-  const state = crypto.randomUUID();
+export function startSignIn(clientId: string, redirectUri: string, manage = false): void {
+  const state = (manage ? "manage-" : "") + crypto.randomUUID();
   sessionStorage.setItem(STATE_KEY, state);
   const params = new URLSearchParams({
     client_id: clientId,
@@ -12,7 +12,7 @@ export function startSignIn(clientId: string, redirectUri: string): void {
   location.assign(`https://app.netlify.com/authorize?${params}`);
 }
 
-export function readSignInResult(): { token: string } | { error: string } | null {
+export function readSignInResult(): { token: string; manage: boolean } | { error: string } | null {
   const hash = location.hash.replace(/^#/, "");
   if (!hash) return null;
   const params = new URLSearchParams(hash);
@@ -28,5 +28,5 @@ export function readSignInResult(): { token: string } | { error: string } | null
     return { error: "Sign-in could not be checked. Please try again." };
   }
   if (error) return { error: params.get("error_description") || error };
-  return { token: token as string };
+  return { token: token as string, manage: expected.startsWith("manage-") };
 }

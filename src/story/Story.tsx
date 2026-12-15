@@ -1,174 +1,260 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Privacy } from "../ui/Privacy";
+import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
 import type { YearStats } from "../data/types";
-import type { Legend } from "../shared/api";
-import type { SkyEngine } from "../sky/engine";
-import { SCENES, sparkModel, storyLayouts } from "../sky/layouts";
-import { fmt, hh, hoursOf, plural, weekDate, weekday } from "./format";
-import { fetchLegend, localLegend } from "./request";
-import { SceneLabels } from "./SceneLabels";
+import type { LegendResponse } from "../shared/api";
+import { cards, RecapCard } from "./RecapCard";
+import { RecapDetails, type DetailChapter } from "./RecapDetails";
+import { ReportArt } from "./ReportArt";
 import { ShareScene } from "./ShareScene";
+import { fetchLegend, localLegend } from "./request";
+import "./recap.css";
 
-const AURORA = [0.5, 0.22, 0.18, 0.2, 0.3, 1, 0.7];
-const NAMES = ["Sparks", "The year", "The hour", "The fells", "Embers", "The legend", "Share"];
+const formerScenes = ["activity", "activity", "deploys", "projects", "deploys", "credits", "share", "share"];
 
-export function Story(props: { engine: SkyEngine; stats: YearStats; onExit: () => void; onSignIn: () => void }) {
-  const { engine, stats } = props;
-  const scroller = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState(() => {
-    const s = Number(new URLSearchParams(location.search).get("scene"));
-    return Number.isFinite(s) ? s : 0;
-  });
-  const [legend, setLegend] = useState<Legend>(() => localLegend(stats));
-  const [token, setToken] = useState<string | null>(null);
-  const [legendState, setLegendState] = useState<"loading" | "ai" | "template">("loading");
-  const model = useMemo(() => sparkModel(stats), [stats]);
-  const demo = stats.source === "demo";
+function initialCard() {
+  const scene = new URLSearchParams(location.search).get("scene");
+  const id = location.hash.slice(1) || (scene ? formerScenes[Number(scene)] : "cover");
+  return Math.max(
+    0,
+    cards.findIndex((card) => card.id === id),
+  );
+}
 
-  useEffect(() => {
-    engine.setWeeks(stats.weeks);
-    engine.setLayouts((v) => storyLayouts(stats, model, v));
-    engine.setDrawCount(null);
-    return () => {
-      engine.setLayouts(null);
-      engine.setPole(false);
-    };
-  }, [engine, stats, model]);
+export function Story(props: {
+  netlifyToken: string | null;
+  stats: YearStats;
+  onExit: () => void;
+  onDeleted: () => void;
+  onManage: () => void;
+  onSignIn: () => void;
+}) {
+  const { stats } = props;
+  const [index, setIndex] = useState(initialCard);
+  const [response, setResponse] = useState<LegendResponse | null>();
+  const [panel, setPanel] = useState<DetailChapter | "contents">("contents");
+  const [visitedDetails, setVisitedDetails] = useState<DetailChapter[]>([]);
+  const [sharing, setSharing] = useState(false);
+  const [visitedShare, setVisitedShare] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const lastIndex = useRef(index);
+  const card = cards[index];
 
   useEffect(() => {
     const ac = new AbortController();
-    setLegendState("loading");
-    fetchLegend(stats, ac.signal).then((r) => {
-      if (ac.signal.aborted) return;
-      if (r) {
-        setLegend(r.legend);
-        setToken(r.token);
-        setLegendState(r.source);
-      } else setLegendState("template");
+    fetchLegend(stats, ac.signal).then((result) => {
+      if (!ac.signal.aborted) setResponse(result);
     });
     return () => ac.abort();
   }, [stats]);
 
-  useEffect(() => {
-    const el = scroller.current!;
-    const initial = Number(new URLSearchParams(location.search).get("scene"));
-    if (initial > 0) el.scrollTop = initial * el.clientHeight;
-    let raf = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => setPos(el.scrollTop / Math.max(el.clientHeight, 1)));
-    };
-    el.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => {
-      el.removeEventListener("scroll", onScroll);
-      cancelAnimationFrame(raf);
-    };
+  const go = useCallback((next: number) => {
+    if (next < 0 || next >= cards.length) return;
+    dialog.current?.close();
+    const url = new URL(location.href);
+    url.searchParams.delete("scene");
+    url.hash = cards[next].id;
+    history.replaceState(null, "", url);
+    setIndex(next);
   }, []);
 
   useEffect(() => {
-    engine.setProgress(pos);
-    const i = Math.min(SCENES.length - 1, Math.round(pos));
-    engine.setAurora(AURORA[i]);
-    engine.setPole(i === 2);
-    engine.setEmbers(i === 0 ? 1 : 0.15);
-  }, [engine, pos]);
+    const readLocation = () => {
+      dialog.current?.close();
+      setIndex(initialCard());
+    };
+    window.addEventListener("hashchange", readLocation);
+    return () => window.removeEventListener("hashchange", readLocation);
+  }, []);
 
   useEffect(() => {
-    document.body.dataset.scene = String(Math.round(pos));
-  }, [pos]);
-  useEffect(() => () => void delete document.body.dataset.scene, []);
+    if (cards[index].id === "share") setVisitedShare(true);
+    if (lastIndex.current === index) return;
+    lastIndex.current = index;
+    if (body.current) {
+      body.current.scrollTop = 0;
+      body.current
+        .querySelector<HTMLElement>(".recap-card:not([hidden]) :is(h1,h2)")
+        ?.focus({ preventScroll: true });
+    }
+  }, [index]);
 
-  const jump = (i: number) => {
-    const el = scroller.current!;
-    el.scrollTo({ top: i * el.clientHeight, behavior: engine.reduce ? "auto" : "smooth" });
-  };
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        dialog.current?.open ||
+        (e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable=true]"))
+      )
+        return;
+      const dest = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: cards.length - 1 }[e.key];
+      if (dest !== undefined) {
+        e.preventDefault();
+        go(dest);
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [go, index]);
 
-  const t = stats.totals;
-  const k = stats.kept;
-  const top = stats.topProjects[0];
-  const keptNote =
-    k.count > 0
-      ? `Based on the ${plural(k.count, "deploy")} Netlify keeps from the last ${plural(k.days, "day")}.`
-      : "Netlify keeps no recent deploys for this team.";
-  const active = Math.round(pos);
+  function openPanel(which: DetailChapter | "contents") {
+    setPanel(which);
+    if (which !== "contents")
+      setVisitedDetails((previous) => (previous.includes(which) ? previous : [...previous, which]));
+    dialog.current?.showModal();
+    if (dialog.current) dialog.current.scrollTop = 0;
+  }
+  function startSwipe(e: TouchEvent) {
+    touch.current = null;
+    const finger = e.touches[0];
+    if (
+      e.touches.length !== 1 ||
+      finger.clientX < 20 ||
+      finger.clientX > innerWidth - 20 ||
+      (e.target instanceof Element && e.target.closest("a,button,input,label,select"))
+    )
+      return;
+    touch.current = { x: finger.clientX, y: finger.clientY };
+  }
+  function finishSwipe(e: TouchEvent) {
+    const start = touch.current;
+    touch.current = null;
+    if (!start || e.touches.length || window.getSelection()?.toString()) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) go(index + (dx < 0 ? 1 : -1));
+  }
 
   return (
-    <>
-      <SceneLabels engine={engine} stats={stats} pos={pos} />
-      <header className="bar fixed">
-        <span className="mark">Unwrapped</span>
-        <span className="who">{demo ? "Demo year" : stats.teamName}</span>
-        <button className="link" onClick={props.onExit}>
-          {demo ? "Exit demo" : "Sign out"}
-        </button>
+    <main className={`recap recap-${card.id}`} aria-label="Your Netlify year in review">
+      <header className="recap-header">
+        <div className="recap-track" aria-hidden="true">
+          {cards.map((step, i) => (
+            <i key={step.id} data-read={i <= index} />
+          ))}
+        </div>
+        <div className="recap-mast">
+          <strong>
+            Unwrapped <em>’26</em>
+          </strong>
+          <button onClick={() => openPanel("contents")}>
+            Contents <span className="contents-icon" aria-hidden="true" />
+          </button>
+        </div>
       </header>
-      <nav className="rail" aria-label="Scenes">
-        {NAMES.map((n, i) => (
-          <button key={n} className={i === active ? "tick on" : "tick"} aria-label={n} aria-current={i === active ? "step" : undefined} onClick={() => jump(i)} />
-        ))}
-      </nav>
-      <div className="story" ref={scroller}>
-        <section className="scene" aria-label="Sparks">
-          <div className="caption">
-            <p className="big">{fmt(t.builds)} builds</p>
-            <p className="line">{legend.captions.sparks}</p>
-            <p className="fact">
-              {plural(t.projectsWithBuilds || t.projects, "project")}, {hoursOf(t.buildMinutes)} hours of build time.
-              {model.per > 1.05 ? ` One spark stands for ${model.per.toFixed(1)} builds.` : ""}
+      <div
+        ref={body}
+        className="recap-body"
+        onTouchStart={startSwipe}
+        onTouchEnd={finishSwipe}
+        onTouchCancel={() => {
+          touch.current = null;
+        }}
+      >
+        <article className="recap-card recap-intro" hidden={card.id !== "cover"}>
+          <ReportArt />
+          <div className="intro-type">
+            <p>
+              {stats.source === "demo" ? "Demo team · " : ""}
+              {stats.teamName}
             </p>
+            <h1 tabIndex={-1}>
+              Your year
+              <br />
+              <em>on Netlify.</em>
+            </h1>
           </div>
-        </section>
-        <section className="scene" aria-label="The year">
-          <div className="caption">
-            <p className="big">{fmt(stats.brightestWeek.count)} in a week</p>
-            <p className="line">{legend.captions.year}</p>
-            <p className="fact">
-              Your busiest week started {weekDate(stats.brightestWeek.index)}. You built in {stats.activeWeeks} of {stats.currentWeek + 1} weeks.
-              {stats.quietStretch.length > 1 ? ` Longest break: ${stats.quietStretch.length} weeks from ${weekDate(stats.quietStretch.start)}.` : ""}
-              {stats.weekBasis === "monthly" ? " Weekly bars are spread from monthly totals." : ""}
-            </p>
-          </div>
-        </section>
-        <section className="scene" aria-label="The hour">
-          <div className="caption">
-            <p className="big">{k.count ? hh(k.peakHour) : "Quiet"}</p>
-            <p className="line">{k.count ? legend.captions.hour : "No recent deploys to read the hour from."}</p>
-            <p className="fact">
-              {k.count ? `${weekday(k.peakWeekday)} was your busiest day. ` : ""}
-              {keptNote}
-            </p>
-          </div>
-        </section>
-        <section className="scene" aria-label="The fells">
-          <div className="caption">
-            <p className="big">{top ? top.name : "No projects yet"}</p>
-            <p className="line">{top ? `was your biggest project, with ${plural(top.builds, "build")}.` : "Build something and a peak rises here."}</p>
-            <p className="fact">
-              {t.projectsStarted > 0 ? `You started ${plural(t.projectsStarted, "new project")} in 2026.` : "No new projects in 2026."}
-            </p>
-          </div>
-        </section>
-        <section className="scene" aria-label="Embers">
-          <div className="caption">
-            <p className="big">{k.failed ? `${fmt(k.failed)} failed` : "Zero failed"}</p>
-            <p className="line">{legend.captions.embers}</p>
-            <p className="fact">
-              {k.medianRecoveryMin != null ? `Median time from a failed deploy to a good one: ${plural(k.medianRecoveryMin, "minute")}. ` : ""}
-              {keptNote}
-            </p>
-          </div>
-        </section>
-        <section className="scene" aria-label="The legend">
-          <div className="caption legend">
-            <p className={legendState === "loading" ? "name pending" : "name"}>{legend.name}</p>
-            <p className="tale">{legend.legend}</p>
-            {legend.wordLine && <p className="fact">{legend.wordLine}</p>}
-          </div>
-        </section>
-        <section className="scene" aria-label="Share">
-          <ShareScene engine={engine} stats={stats} legend={legend} token={token} legendState={legendState} onSignIn={props.onSignIn} onExit={props.onExit} />
-        </section>
+        </article>
+        {card.id !== "cover" && card.id !== "share" && (
+          <RecapCard key={card.id} id={card.id} stats={stats} open={openPanel} />
+        )}
+        {(visitedShare || card.id === "share") && (
+          <article className="recap-card recap-finale" hidden={card.id !== "share"}>
+            <ShareScene
+              netlifyToken={props.netlifyToken}
+              busy={sharing}
+              setBusy={setSharing}
+              stats={stats}
+              legend={response?.legend ?? localLegend(stats)}
+              token={response?.token ?? null}
+              loading={response === undefined}
+              onManage={props.onManage}
+              onSignIn={props.onSignIn}
+            />
+          </article>
+        )}
       </div>
-    </>
+      <nav className="recap-nav" aria-label="Recap navigation">
+        <button
+          className="previous-card"
+          aria-label="Previous card"
+          disabled={index === 0}
+          onClick={() => go(index - 1)}
+        >
+          ←
+        </button>
+        <span className="card-position" aria-live="polite" aria-atomic="true">
+          <b>
+            {String(index + 1).padStart(2, "0")} / {String(cards.length).padStart(2, "0")}
+          </b>
+          <span>{card.title}</span>
+        </span>
+        <button className="next-card" onClick={() => go(index === cards.length - 1 ? 0 : index + 1)}>
+          {index === 0 ? "Start recap" : index === cards.length - 1 ? "Replay" : "Next"}{" "}
+          <span aria-hidden="true">{index === cards.length - 1 ? "↺" : "→"}</span>
+        </button>
+      </nav>
+      <dialog
+        ref={dialog}
+        className="recap-dialog year-review"
+        aria-label={panel === "contents" ? "Recap contents" : "Recap details"}
+      >
+        <div className="dialog-bar">
+          <strong>{panel === "contents" ? "Your recap" : "Details"}</strong>
+          <button autoFocus onClick={() => dialog.current?.close()}>
+            Close <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        {panel === "contents" && (
+          <div className="recap-contents">
+            <h2>Contents.</h2>
+            <ol>
+              {cards.map((step, i) => (
+                <li key={step.id}>
+                  <button aria-current={index === i ? "step" : undefined} onClick={() => go(i)}>
+                    <span>{String(i + 1).padStart(2, "0")}</span>
+                    {step.title}
+                    <i aria-hidden="true">{index === i ? "●" : "→"}</i>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <a className="app-link" href="https://netli.fyi/get">
+              Netli.fyi for iPhone and Android ↗
+            </a>
+            {props.netlifyToken && (
+              <Privacy token={props.netlifyToken} sharing={sharing} onDeleted={props.onDeleted} />
+            )}
+            <button className="exit-recap" onClick={props.onExit}>
+              {stats.source === "demo" ? "Exit demo" : "Sign out"}
+            </button>
+          </div>
+        )}
+        {visitedDetails.map((chapter) => (
+          <div key={chapter} hidden={panel !== chapter}>
+            <RecapDetails
+              chapter={chapter}
+              stats={stats}
+              netlifyToken={props.netlifyToken}
+              advice={response?.replayAdvice}
+            />
+          </div>
+        ))}
+      </dialog>
+    </main>
   );
 }

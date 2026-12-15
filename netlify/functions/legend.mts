@@ -1,9 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Config, Context } from "@netlify/functions";
-import type { Legend, LegendRequest, LegendResponse, SkyPayload } from "../../src/shared/api";
+import type { LegendRequest, LegendResponse, SkyPayload } from "../../src/shared/api";
 import { templateLegend } from "../../src/shared/legend-template";
 import { sql } from "./lib/db";
-import { SYSTEM_PROMPT, extractJson, mergeLegend, userMessage } from "./lib/legend-ai";
+import { SYSTEM_PROMPT, checkedReplayAdvice, extractJson, mergeLegend, userMessage } from "./lib/legend-ai";
 import { signPayload, signingSecret } from "./lib/sign";
 import { validateLegendRequest } from "./lib/validate";
 
@@ -32,7 +32,7 @@ async function withinBudget(): Promise<boolean> {
   }
 }
 
-async function aiLegend(req: LegendRequest): Promise<Legend | null> {
+async function aiLegend(req: LegendRequest) {
   try {
     const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 0 });
     const msg = await client.messages.create(
@@ -40,17 +40,21 @@ async function aiLegend(req: LegendRequest): Promise<Legend | null> {
         model: process.env.LEGEND_MODEL || "claude-haiku-5-5",
         max_tokens: 1200,
         thinking: { type: "disabled" },
-        system: SYSTEM_PROMPT,
+        system: req.replay?.length ? SYSTEM_PROMPT + `
+The JSON object must also include "replayAdvice": {"minutes": integer, "avoided": integer, "action": string}.
+The release replay compares the leading project in each window. Use highestSavingAtShortestDelay for your recommendation. Copy its minutes and avoided as integers.
+Write action in under 30 words. Recommend a specific experiment for a single burst or for a recurring pattern, depending on groups. Use a concrete check such as comparing pull requests for a shared feature or ticket before merging. Only group related, nonurgent work. Never suggest waiting for a timer. The UI supplies the figures. Use no numbers in action. Avoid assumptions about commits or CI settings.` : SYSTEM_PROMPT,
         messages: [{ role: "user", content: userMessage(req) }],
       },
       { signal: AbortSignal.timeout(TIMEOUT_MS) },
     );
     const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-    const { legend, usedAi } = mergeLegend(extractJson(text), req);
-    if (!usedAi) console.warn("legend AI output rejected:", msg.stop_reason, msg.content.map((b) => b.type).join(","), text.slice(0, 800));
-    return usedAi ? legend : null;
+    const raw = extractJson(text);
+    const { legend, usedAi } = mergeLegend(raw, req);
+    if (!usedAi) console.warn("legend AI output rejected:", msg.stop_reason, msg.content.map((b) => b.type).join(","));
+    return { legend: usedAi ? legend : null, advice: checkedReplayAdvice(raw, req) };
   } catch (e) {
-    console.warn("legend AI call failed:", (e as Error).message);
+    console.warn("Legend generation failed");
     return null;
   }
 }
@@ -72,7 +76,7 @@ export default async (request: Request, _context: Context) => {
 
   const aiConfigured = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_BASE_URL);
   const ai = aiConfigured && (await withinBudget()) ? await aiLegend(req) : null;
-  const legend = ai ?? templateLegend(req);
+  const legend = ai?.legend ?? templateLegend(req);
 
   const payload: SkyPayload = {
     name: legend.name,
@@ -86,7 +90,7 @@ export default async (request: Request, _context: Context) => {
     hours: req.hours,
     iat: Date.now(),
   };
-  const res: LegendResponse = { legend, source: ai ? "ai" : "template", token: signPayload(payload, signingSecret()) };
+  const res: LegendResponse = { legend, source: ai?.legend ? "ai" : "template", replayAdvice: ai?.advice, token: signPayload(payload, signingSecret()) };
   return json(res);
 };
 

@@ -1,3 +1,4 @@
+import type { Publish } from "./replay";
 import { WEEKS, YEAR, type KeptDeploy, type YearStats } from "./types";
 
 const DAY_MS = 86_400_000;
@@ -144,7 +145,7 @@ export function median(values: number[]): number | null {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-export type RawDeploy = { at: number; failed: boolean; project: string; title?: string | null };
+export type RawDeploy = { publish?: Publish; at: number; failed: boolean; project: string; title?: string | null };
 
 export function recoveryMinutes(deploys: RawDeploy[]): number[] {
   const byProject = new Map<string, RawDeploy[]>();
@@ -229,7 +230,9 @@ export function summarizeKept(deploys: RawDeploy[], now: number, timeZone: strin
   }
   const oldest = sorted.length ? sorted[sorted.length - 1].at : null;
   return {
+    publishes: sorted.flatMap((d) => !d.failed && d.publish ? [d.publish] : []),
     count: sorted.length,
+    oldestAt: oldest,
     days: oldest == null ? 0 : Math.max(1, Math.ceil((now - oldest) / DAY_MS)),
     hours,
     weekdays,

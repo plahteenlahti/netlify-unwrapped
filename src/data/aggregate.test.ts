@@ -204,7 +204,7 @@ describe("collectYear", () => {
     expect(stats.kept.failed).toBe(1);
     expect(stats.kept.medianRecoveryMin).toBe(20);
     expect(stats.topWords[0]).toBe("checkout");
-    expect(progress).toContain("Reading week 11 of 53");
+    expect(progress).toContain("Read 11 of 11 weeks");
   });
 
   it("falls back to kept deploys when per_site fails", async () => {
